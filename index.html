@@ -358,6 +358,10 @@ body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14p
     <b>三パス・プロトコルとは？</b><br>
     パスワードを相手に教えずに暗号文を渡せる方式です。各自が「ワンタイムパスワード（OTP）」を使い、3回のやりとりで秘密を共有します。
   </div>
+  <div class="note-box" style="border-color:#e8a0a0;background:#fdf0f0;color:#7a2020">
+    <b>⚠️ 重要：このタブ内だけで完結させてください</b><br>
+    「暗号化」「復号化」タブはフェイク文字が混入するため三パスには使えません。Pass 1〜4 はすべてこの三パスタブ内で行ってください。
+  </div>
 
   <!-- プロトコル説明 -->
   <div class="pass-flow">
@@ -417,7 +421,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14p
       Alice：平文を OTP_A で暗号化
     </div>
     <div class="field">
-      <label>平文</label>
+      <label>平文（送りたい内容）</label>
       <textarea id="tp-plain" placeholder="送りたい文章を入力…" rows="3"></textarea>
     </div>
     <div class="row2" style="margin-bottom:10px">
@@ -636,8 +640,31 @@ function toggleEye(id,btn){
   btn.textContent=el.type==='password'?'👁':'🙈';
 }
 async function pasteClip(id){
-  try{ document.getElementById(id).value=(await navigator.clipboard.readText()).trim(); }
-  catch{ alert('手動で貼り付けてください。'); }
+  const el = document.getElementById(id);
+  // まずモダンAPIを試みる
+  if(navigator.clipboard && navigator.clipboard.readText){
+    try{
+      el.value = (await navigator.clipboard.readText()).trim();
+      el.focus();
+      return;
+    } catch(e){ /* 権限なし → fallback */ }
+  }
+  // fallback: フォーカスを当ててCtrl+Vを促す
+  el.focus();
+  el.select();
+  const ok = document.execCommand('paste');
+  if(!ok){
+    // 最終手段: ユーザーに貼り付けてもらうため欄をハイライト
+    el.style.outline = '2px solid var(--bear)';
+    el.placeholder = '▶ ここをクリックして Ctrl+V（Mac: ⌘V）で貼り付け';
+    setTimeout(()=>{
+      el.style.outline = '';
+      el.placeholder = el.id.includes('ea') ? 'AliceのE_Aを貼り付け…'
+                     : el.id.includes('eab') ? 'BobのE_A+Bを貼り付け…'
+                     : el.id.includes('eb') ? 'AliceのE_Bを貼り付け…'
+                     : '受け取った暗号文を貼り付け…';
+    }, 3000);
+  }
 }
 async function copyText(srcId, btnId){
   const t=document.getElementById(srcId).textContent;
@@ -726,7 +753,7 @@ async function tpPass1(){
     const eaStr=ea.map(i=>table[i]).join('');
     document.getElementById('tp-ea').textContent=eaStr;
     document.getElementById('tp-copy0').disabled=false;
-    setMsg('tp-msg0','E_A を生成しました。Bobに送ってください。','ok');
+    setMsg('tp-msg0','✅ E_A を生成しました。コピーして Bob に送り、Bob に Pass 2 を実行してもらってください。','ok');
     tpProgress(1);
   } catch(e){ setMsg('tp-msg0',e.message,'err'); }
 }
@@ -747,7 +774,7 @@ async function tpPass2(){
     const eabStr=eab.map(i=>table[i]).join('');
     document.getElementById('tp-eab').textContent=eabStr;
     document.getElementById('tp-copy1').disabled=false;
-    setMsg('tp-msg1','E_A+B を生成しました。Aliceに返してください。','ok');
+    setMsg('tp-msg1','✅ E_A+B を生成しました。コピーして Alice に返し、Alice に Pass 3 を実行してもらってください。','ok');
     tpProgress(2);
   } catch(e){ setMsg('tp-msg1',e.message,'err'); }
 }
@@ -769,7 +796,7 @@ async function tpPass3(){
     const ebStr=eb.map(i=>table[i]).join('');
     document.getElementById('tp-eb').textContent=ebStr;
     document.getElementById('tp-copy2').disabled=false;
-    setMsg('tp-msg2','E_B を生成しました（A層除去済み）。Bobに送ってください。','ok');
+    setMsg('tp-msg2','✅ E_B を生成しました。コピーして Bob に送り、Bob に Pass 4 を実行してもらってください。','ok');
     tpProgress(3);
   } catch(e){ setMsg('tp-msg2',e.message,'err'); }
 }
